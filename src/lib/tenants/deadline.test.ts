@@ -29,4 +29,13 @@ describe('deadline timezone resolution', () => {
       getCycleDeadlineUtc({ deadlineLocal: '2026-03-31T23:59:00', tenant: { countryCode: 'GB', customTimezone: null } }).toISOString()
     ).toBe('2026-03-31T22:59:00.000Z');
   });
+
+  it('falls back to the country timezone when customTimezone is invalid', () => {
+    expect(resolveTenantTimezone({ countryCode: 'MX', customTimezone: 'Mexico/Centr0' })).toBe('America/Mexico_City');
+    expect(resolveTenantTimezone({ countryCode: 'XX', customTimezone: 'No/Existe' })).toBe('UTC');
+    expect(resolveTenantTimezone({ countryCode: 'CL', customTimezone: '  ' })).toBe('America/Santiago');
+    expect(
+      getCycleDeadlineUtc({ deadlineLocal: '2026-03-03T23:59:00', tenant: { countryCode: 'MX', customTimezone: 'Mexico/Centr0' } }).toISOString()
+    ).toBe('2026-03-04T05:59:00.000Z');
+  });
 });

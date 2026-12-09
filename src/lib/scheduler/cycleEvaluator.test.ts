@@ -141,4 +141,20 @@ describe('cycleEvaluator', () => {
     closed = await evaluateDueCycles(new Date('2026-04-11T03:59:00Z'));
     expect(closed.map((c) => c.id)).toContain('c-cl-dst');
   });
+
+  it('keeps closing other tenants when one cycle has invalid data', async () => {
+    await prisma.tenant.create({ data: { id: 't-bad-tz', name: 'Zona mal escrita', countryCode: 'MX', customTimezone: 'Mexico/Centr0' } });
+    await prisma.tenant.create({ data: { id: 't-gb-ok', name: 'UK Org', countryCode: 'GB', customTimezone: null } });
+    await prisma.evaluationCycle.create({ data: { id: 'c-bad-date', tenantId: 't-gb-ok', title: 'Fecha rota', status: 'OPEN', deadlineLocal: 'no-es-fecha' } });
+    await prisma.evaluationCycle.create({ data: { id: 'c-bad-tz', tenantId: 't-bad-tz', title: 'Ciclo MX', status: 'OPEN', deadlineLocal: '2026-03-03T23:59:00' } });
+    await prisma.evaluationCycle.create({ data: { id: 'c-gb-ok', tenantId: 't-gb-ok', title: 'Annual Review', status: 'OPEN', deadlineLocal: '2026-02-28T23:59:00' } });
+
+    const closed = await evaluateDueCycles(new Date('2026-03-04T06:00:00Z'));
+    const ids = closed.map((c) => c.id);
+    expect(ids).toContain('c-gb-ok');
+    expect(ids).toContain('c-bad-tz'); // usa la zona del pais (MX) en vez de fallar
+    expect(ids).not.toContain('c-bad-date');
+    const broken = await prisma.evaluationCycle.findUnique({ where: { id: 'c-bad-date' } });
+    expect(broken?.status).toBe('OPEN');
+  });
 });

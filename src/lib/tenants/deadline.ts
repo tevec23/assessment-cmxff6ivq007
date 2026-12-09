@@ -1,13 +1,29 @@
 import type { Tenant } from '../db/prisma';
 import { getCountryDefaultTimezone } from './countryConfig';
 
+/** true si `timeZone` es un identificador IANA que el motor reconoce. */
+export function isValidTimezone(timeZone: string): boolean {
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /**
- * Zona horaria efectiva del tenant: customTimezone si existe,
- * si no la zona por defecto de su pais.
+ * Zona horaria efectiva del tenant: customTimezone si existe y es valida,
+ * si no la zona por defecto de su pais. Una customTimezone mal escrita no
+ * debe romper el calculo: se avisa en el log y se usa la del pais.
  */
 export function resolveTenantTimezone(tenant?: Pick<Tenant, 'countryCode' | 'customTimezone'> | null): string {
-  if (tenant?.customTimezone) return tenant.customTimezone;
-  return getCountryDefaultTimezone(tenant?.countryCode ?? '');
+  const countryTz = getCountryDefaultTimezone(tenant?.countryCode ?? '');
+  const custom = tenant?.customTimezone?.trim();
+  if (custom) {
+    if (isValidTimezone(custom)) return custom;
+    console.warn(`[deadline] customTimezone invalida "${custom}" (pais ${tenant?.countryCode}); se usa ${countryTz}`);
+  }
+  return countryTz;
 }
 
 /** Offset (ms) de la zona `timeZone` en el instante `epochMs`. */
