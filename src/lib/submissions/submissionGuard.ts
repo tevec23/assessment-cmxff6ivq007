@@ -1,4 +1,5 @@
 import { prisma, EvaluationSubmission } from '../db/prisma';
+import { getCycleDeadlineUtc } from '../tenants/deadline';
 
 export interface CreateSubmissionInput {
   cycleId: string;
@@ -25,7 +26,7 @@ export async function validateAndCreateSubmission(
     throw new Error('CYCLE_EXPIRED');
   }
 
-  const deadlineUtc = new Date(cycle.deadlineLocal.endsWith('Z') ? cycle.deadlineLocal : `${cycle.deadlineLocal}Z`);
+  const deadlineUtc = getCycleDeadlineUtc(cycle);
   if (now.getTime() >= deadlineUtc.getTime()) {
     throw new Error('CYCLE_EXPIRED');
   }
