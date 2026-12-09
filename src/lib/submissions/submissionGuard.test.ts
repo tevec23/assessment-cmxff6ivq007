@@ -78,4 +78,36 @@ describe('submissionGuard', () => {
       )
     ).rejects.toThrow('CYCLE_EXPIRED');
   });
+
+  it('accepts Mexican web submission at 19:15 local time on deadline day (issue #42)', async () => {
+    await prisma.tenant.create({
+      data: { id: 't-mx-42', name: 'Cuenta MX Issue 42', countryCode: 'MX', customTimezone: null },
+    });
+    await prisma.evaluationCycle.create({
+      data: { id: 'c-mx-42', tenantId: 't-mx-42', title: 'Evaluacion 2026', status: 'OPEN', deadlineLocal: '2026-03-03T23:59:00' },
+    });
+
+    // 19:15 hora del centro = 01:15Z del dia siguiente
+    const submission = await validateAndCreateSubmission(
+      { cycleId: 'c-mx-42', employeeId: 'emp-42', evaluatorId: 'mgr-42', answers: { score: 90 } },
+      new Date('2026-03-04T01:15:00Z')
+    );
+    expect(submission.cycleId).toBe('c-mx-42');
+  });
+
+  it('rejects Mexican submission once 23:59 local time has passed', async () => {
+    await prisma.tenant.create({
+      data: { id: 't-mx-late', name: 'Cuenta MX', countryCode: 'MX', customTimezone: null },
+    });
+    await prisma.evaluationCycle.create({
+      data: { id: 'c-mx-late', tenantId: 't-mx-late', title: 'Evaluacion 2026', status: 'OPEN', deadlineLocal: '2026-03-03T23:59:00' },
+    });
+
+    await expect(
+      validateAndCreateSubmission(
+        { cycleId: 'c-mx-late', employeeId: 'emp-1', evaluatorId: 'mgr-1', answers: { score: 70 } },
+        new Date('2026-03-04T06:00:00Z')
+      )
+    ).rejects.toThrow('CYCLE_EXPIRED');
+  });
 });

@@ -1,4 +1,5 @@
 import { prisma } from '../db/prisma';
+import { getCycleDeadlineUtc } from '../tenants/deadline';
 
 export interface CycleSummaryItem {
   cycleId: string;
@@ -38,7 +39,7 @@ export async function buildCycleSummary(
     };
   }
 
-  const deadlineUtc = new Date(cycle.deadlineLocal.endsWith('Z') ? cycle.deadlineLocal : `${cycle.deadlineLocal}Z`);
+  const deadlineUtc = getCycleDeadlineUtc(cycle);
   const diffMs = deadlineUtc.getTime() - now.getTime();
   const remainingHours = diffMs > 0 ? Math.floor(diffMs / (1000 * 60 * 60)) : 0;
 
